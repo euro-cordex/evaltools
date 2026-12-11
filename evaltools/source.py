@@ -3,7 +3,7 @@ import intake
 import pandas as pd
 import warnings
 
-from .utils import iid_to_dict
+from .utils import iid_to_dict, add_version_attribute
 from .eval import mask_with_sftlf, add_bounds
 from .fix import check_and_fix, FixException
 
@@ -14,7 +14,7 @@ xarray_open_kwargs = {"use_cftime": True, "decode_coords": None, "chunks": {}}
 xarray_combine_by_coords_kwargs = {
     "compat": "override",
     "join": "override",  # this does not work if time axis has different variables have differen size (e.g. CCLM6-0-1-URB-ESG')
-    "combine_attrs": "override",
+    "combine_attrs": "drop_conflicts",
     "coords": "minimal",
 }
 
@@ -109,7 +109,12 @@ def get_source_collection(
 
 
 def open_and_sort(
-    catalog, merge_fx=False, concat=False, time_range="auto", apply_fixes=False
+    catalog,
+    merge_fx=False,
+    concat=False,
+    time_range="auto",
+    apply_fixes=False,
+    preprocess=None,
 ):
     """
     Convert the catalog to a dictionary of xarray datasets, sort them by source_id, and optionally merge or concatenate the datasets.
@@ -132,6 +137,8 @@ def open_and_sort(
     dict or xarray.Dataset
         A dictionary of sorted (and optionally merged) xarray datasets, or a concatenated xarray.Dataset.
     """
+    if preprocess is None:
+        preprocess = add_version_attribute
     if concat is True and not merge_fx:
         merge_fx = True
 
@@ -142,6 +149,7 @@ def open_and_sort(
     dsets = catalog.to_dataset_dict(
         xarray_open_kwargs=xarray_open_kwargs,
         xarray_combine_by_coords_kwargs=xarray_combine_by_coords_kwargs,
+        preprocess=preprocess,
         skip_on_error=True,
     )
     # return dsets
@@ -204,11 +212,13 @@ def open_and_sort(
                     print(f"merging {iid} with {fx_iid}")
                     # print(ds, dsets[fx_iid])
                     try:
+                        ds_fx = dsets[fx_iid]
+                        ds_fx = add_version_attribute(ds_fx)
                         dsets_merged[iid] = xr.merge(
-                            [ds, dsets[fx_iid]],
+                            [ds, ds_fx],
                             compat="override",
                             join="override",
-                            combine_attrs="override",
+                            combine_attrs="drop_conflicts",
                         )
                     except Exception as e:
                         print(f"merging failed for {iid} and {fx_iid}: {e}")

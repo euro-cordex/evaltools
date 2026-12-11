@@ -22,6 +22,8 @@ def update_grid_mapping_varname(ds, varname="crs"):
     for var in ds.data_vars:
         if ds[var].attrs.get("grid_mapping"):
             ds[var].attrs["grid_mapping"] = "crs"
+        elif ds[var].encoding.get("grid_mapping_name"):
+            ds[var].encoding["grid_mapping"] = "crs"
     return ds
 
 

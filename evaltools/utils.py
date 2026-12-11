@@ -15,6 +15,14 @@ default_attrs = [
 ]
 
 
+def add_version_attribute(ds):
+    if "version" in ds.attrs and "variable_id" in ds.attrs:
+        version = ds.attrs["version"]
+        variable_id = ds.attrs["variable_id"]
+        ds.attrs[f"version_{variable_id}"] = version
+    return ds
+
+
 def iid_to_dict(iid, attrs=None):
     """
     Convert a dataset ID and its attributes to a dictionary.
